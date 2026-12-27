@@ -6,16 +6,48 @@
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
     <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/earth-meadow.jpg</image:loc>
+      <image:title>Утро на зелёной планете — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/space-earth.jpg</image:loc>
+      <image:title>Земля у другой звезды — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/saturn.jpg</image:loc>
+      <image:title>Властелин колец — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/blackhole.jpg</image:loc>
+      <image:title>Чёрная дыра — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/jupiter.jpg</image:loc>
+      <image:title>Полосатый гигант — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/ocean-planet.jpg</image:loc>
+      <image:title>Океанический мир — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/volcano-planet.jpg</image:loc>
+      <image:title>Раскалённый мир — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/gas-giant-blue.jpg</image:loc>
+      <image:title>Ледяной гигант — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/alien-ridge.jpg</image:loc>
+      <image:title>Хребет на краю света — Universe Explorer</image:title>
+    </image:image>
+    <image:image>
       <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/landscape.jpg</image:loc>
       <image:title>Планеты, по которым можно гулять — Universe Explorer</image:title>
     </image:image>
     <image:image>
       <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/planet.jpg</image:loc>
       <image:title>Газовые гиганты и кольца — Universe Explorer</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://idkkoti-cyber.github.io/universe-explorer/assets/img/blackhole.jpg</image:loc>
-      <image:title>Чёрная дыра — Universe Explorer</image:title>
     </image:image>
   </url>
 </urlset>

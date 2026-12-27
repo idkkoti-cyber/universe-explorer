@@ -35,48 +35,78 @@
     }, 2300);
   }
 
-  /* ---------- Звёздное небо на canvas ---------- */
+  /* ---------- Звёздное небо на canvas + метеоры ---------- */
   (function initStars() {
     var canvas = $("#stars");
     if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext("2d");
     var stars = [];
+    var meteors = [];
     var width = 0;
     var height = 0;
     var rafId = null;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var lastTime = 0;
+    var dpr = 1;
+    var nextMeteorAt = 0;
+
+    var PALETTE = [
+      "255, 255, 255",
+      "255, 255, 255",
+      "255, 255, 255",
+      "170, 215, 255",
+      "255, 214, 170",
+      "208, 188, 255",
+    ];
+
+    function rand(min, max) {
+      return min + Math.random() * (max - min);
+    }
 
     function build() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      var count = Math.max(70, Math.min(230, Math.round((width * height) / 9500)));
+      var count = Math.max(90, Math.min(320, Math.round((width * height) / 8200)));
       stars = [];
       for (var i = 0; i < count; i++) {
-        var tint = Math.random();
-        var color =
-          tint > 0.88
-            ? "255, 214, 170"
-            : tint > 0.68
-            ? "170, 215, 255"
-            : "255, 255, 255";
+        var bright = Math.random();
         stars.push({
           x: Math.random() * width,
           y: Math.random() * height,
-          r: Math.random() * 1.25 + 0.35,
-          a: Math.random() * 0.55 + 0.25,
-          speed: Math.random() * 1.3 + 0.4,
+          r: 0.35 + Math.pow(Math.random(), 2.2) * 1.7,
+          a: rand(0.25, 0.85),
+          speed: rand(0.4, 1.7),
           phase: Math.random() * Math.PI * 2,
-          color: color,
+          color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
+          flare: bright > 0.86,
         });
       }
     }
 
-    function draw(time) {
+    function spawnMeteor(now) {
+      var fromLeft = Math.random() > 0.5;
+      var angle = fromLeft ? rand(0.32, 0.62) : Math.PI - rand(0.32, 0.62);
+      var speed = rand(430, 720);
+      var life = rand(0.7, 1.2);
+      meteors.push({
+        x: fromLeft ? rand(-0.05, 0.5) * width : rand(0.5, 1.05) * width,
+        y: rand(-0.05, 0.3) * height,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: life,
+        ttl: life,
+        len: rand(90, 170),
+      });
+      nextMeteorAt = now + rand(3000, 7500);
+    }
+
+    function draw(time, dt) {
       ctx.clearRect(0, 0, width, height);
+
       for (var i = 0; i < stars.length; i++) {
         var s = stars[i];
         var twinkle = reduceMotion
@@ -87,23 +117,73 @@
         ctx.fillStyle = "rgba(" + s.color + ", " + alpha.toFixed(3) + ")";
         ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         ctx.fill();
-        if (s.r > 1.3) {
+
+        if (s.flare) {
           ctx.beginPath();
           ctx.fillStyle =
-            "rgba(" + s.color + ", " + (alpha * 0.14).toFixed(3) + ")";
-          ctx.arc(s.x, s.y, s.r * 3.4, 0, Math.PI * 2);
+            "rgba(" + s.color + ", " + (alpha * 0.15).toFixed(3) + ")";
+          ctx.arc(s.x, s.y, s.r * 4.2, 0, Math.PI * 2);
           ctx.fill();
+          ctx.strokeStyle =
+            "rgba(" + s.color + ", " + (alpha * 0.32).toFixed(3) + ")";
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(s.x - s.r * 3.8, s.y);
+          ctx.lineTo(s.x + s.r * 3.8, s.y);
+          ctx.moveTo(s.x, s.y - s.r * 3.8);
+          ctx.lineTo(s.x, s.y + s.r * 3.8);
+          ctx.stroke();
         }
+      }
+
+      if (reduceMotion) return;
+
+      if (time > nextMeteorAt && meteors.length < 2) {
+        spawnMeteor(time);
+      }
+
+      for (var m = meteors.length - 1; m >= 0; m--) {
+        var me = meteors[m];
+        me.x += me.vx * dt;
+        me.y += me.vy * dt;
+        me.ttl -= dt;
+        if (me.ttl <= 0) {
+          meteors.splice(m, 1);
+          continue;
+        }
+        var fade = Math.min(1, (me.life - me.ttl) * 7, me.ttl * 1.6);
+        var speed = Math.sqrt(me.vx * me.vx + me.vy * me.vy) || 1;
+        var tx = me.x - (me.vx / speed) * me.len;
+        var ty = me.y - (me.vy / speed) * me.len;
+        var grad = ctx.createLinearGradient(me.x, me.y, tx, ty);
+        grad.addColorStop(0, "rgba(255, 255, 255, " + (0.92 * fade).toFixed(3) + ")");
+        grad.addColorStop(
+          0.25,
+          "rgba(170, 220, 255, " + (0.5 * fade).toFixed(3) + ")"
+        );
+        grad.addColorStop(1, "rgba(170, 220, 255, 0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(me.x, me.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
       }
     }
 
     function loop(time) {
-      draw(time);
+      var dt = lastTime ? Math.min(0.05, (time - lastTime) / 1000) : 0;
+      lastTime = time;
+      draw(time, dt);
       rafId = window.requestAnimationFrame(loop);
     }
 
     function start() {
-      if (rafId === null) rafId = window.requestAnimationFrame(loop);
+      if (rafId === null) {
+        lastTime = 0;
+        rafId = window.requestAnimationFrame(loop);
+      }
     }
 
     function stop() {
@@ -115,8 +195,10 @@
 
     build();
     if (reduceMotion) {
-      draw(0);
+      draw(0, 0);
     } else {
+      nextMeteorAt =
+        (window.performance ? window.performance.now() : 0) + 1800;
       start();
     }
 
@@ -124,9 +206,8 @@
     window.addEventListener("resize", function () {
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(function () {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
         build();
-        draw(window.performance ? window.performance.now() : 0);
+        if (reduceMotion) draw(0, 0);
       }, 150);
     });
 
@@ -137,14 +218,32 @@
     });
   })();
 
-  /* ---------- Шапка и мобильное меню ---------- */
+  /* ---------- Шапка, прогресс прокрутки, мобильное меню ---------- */
   var header = $("#site-header");
-  function onScroll() {
-    if (!header) return;
-    header.classList.toggle("is-scrolled", window.scrollY > 12);
+  var progressBar = $("#scroll-progress-bar");
+  var scrollTicking = false;
+
+  function updateScroll() {
+    scrollTicking = false;
+    var y = window.scrollY || window.pageYOffset || 0;
+    if (header) header.classList.toggle("is-scrolled", y > 12);
+    if (progressBar) {
+      var root = doc.documentElement;
+      var max = root.scrollHeight - window.innerHeight;
+      var progress = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+      progressBar.style.transform = "scaleX(" + progress.toFixed(4) + ")";
+    }
   }
-  onScroll();
+
+  function onScroll() {
+    if (scrollTicking) return;
+    scrollTicking = true;
+    window.requestAnimationFrame(updateScroll);
+  }
+
+  updateScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
 
   var burger = $("#burger");
   var nav = $("#primary-nav");
@@ -364,32 +463,149 @@
     });
   })();
 
-  /* ---------- Появление блоков при прокрутке ---------- */
+  /* ---------- Появление блоков при прокрутке (Web Animations API) ---------- */
   (function initReveal() {
     var elements = $$("[data-reveal]");
     if (!elements.length) return;
 
+    function parseDelay(el) {
+      var raw =
+        el.style.getPropertyValue("--reveal-delay") ||
+        el.getAttribute("data-reveal-delay") ||
+        "0";
+      var value = parseFloat(raw);
+      return isNaN(value) ? 0 : value;
+    }
+
+    function reveal(el) {
+      if (el.classList.contains("is-visible")) return;
+      el.classList.add("is-visible");
+      if (reduceMotion || typeof el.animate !== "function") return;
+      el.animate(
+        [
+          { opacity: 0, transform: "translateY(28px)" },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        {
+          duration: 800,
+          delay: parseDelay(el),
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "backwards",
+        }
+      );
+    }
+
     if (reduceMotion || !("IntersectionObserver" in window)) {
-      elements.forEach(function (el) {
-        el.classList.add("is-visible");
-      });
+      elements.forEach(reveal);
       return;
     }
 
     var observer = new IntersectionObserver(
       function (entries, obs) {
         entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            obs.unobserve(entry.target);
-          }
+          if (!entry.isIntersecting) return;
+          obs.unobserve(entry.target);
+          reveal(entry.target);
         });
       },
-      { rootMargin: "0px 0px -7% 0px", threshold: 0.08 }
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.06 }
     );
 
     elements.forEach(function (el) {
       observer.observe(el);
+    });
+  })();
+
+  /* ---------- Точечная подсветка карточек за курсором ---------- */
+  (function initSpotlight() {
+    if (reduceMotion) return;
+    if (
+      !window.matchMedia ||
+      !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    ) {
+      return;
+    }
+
+    $$(".spotlight").forEach(function (el) {
+      var pending = false;
+      var mx = 50;
+      var my = 0;
+
+      function apply() {
+        pending = false;
+        el.style.setProperty("--mx", mx + "%");
+        el.style.setProperty("--my", my + "%");
+      }
+
+      el.addEventListener("pointermove", function (event) {
+        var rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        mx = Math.round(((event.clientX - rect.left) / rect.width) * 100);
+        my = Math.round(((event.clientY - rect.top) / rect.height) * 100);
+        if (!pending) {
+          pending = true;
+          window.requestAnimationFrame(apply);
+        }
+      });
+    });
+  })();
+
+  /* ---------- Лёгкий параллакс сцены в hero ---------- */
+  (function initHeroParallax() {
+    var hero = $("#hero");
+    var visual = hero && $(".hero-visual", hero);
+    if (!hero || !visual || reduceMotion) return;
+    if (
+      !window.matchMedia ||
+      !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    ) {
+      return;
+    }
+
+    var targetX = 0;
+    var targetY = 0;
+    var curX = 0;
+    var curY = 0;
+    var raf = null;
+
+    function tick() {
+      curX += (targetX - curX) * 0.09;
+      curY += (targetY - curY) * 0.09;
+      visual.style.setProperty("--px", curX.toFixed(3));
+      visual.style.setProperty("--py", curY.toFixed(3));
+      if (
+        Math.abs(targetX - curX) > 0.002 ||
+        Math.abs(targetY - curY) > 0.002
+      ) {
+        raf = window.requestAnimationFrame(tick);
+      } else {
+        raf = null;
+      }
+    }
+
+    function kick() {
+      if (raf === null) raf = window.requestAnimationFrame(tick);
+    }
+
+    hero.addEventListener("pointermove", function (event) {
+      if (event.pointerType === "touch") return;
+      var rect = hero.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      targetX = Math.max(
+        -1,
+        Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2)
+      );
+      targetY = Math.max(
+        -1,
+        Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2)
+      );
+      kick();
+    });
+
+    hero.addEventListener("pointerleave", function () {
+      targetX = 0;
+      targetY = 0;
+      kick();
     });
   })();
 
@@ -400,45 +616,187 @@
 
     var image = $("#lb-img");
     var caption = $("#lb-caption");
+    var textEl = $("#lb-text");
+    var tagEl = $("#lb-tag");
     var counter = $("#lb-counter");
     var prevBtn = $("#lb-prev");
     var nextBtn = $("#lb-next");
+    var thumbsEl = $("#lb-thumbs");
     var closeBtn = $(".lb-close", lightbox);
 
     var shots = [
       {
-        src: "assets/img/landscape.jpg",
-        alt: "Зелёная планета: холмы, хвойные деревья, полевые цветы и озеро под облачным небом",
+        slug: "earth-meadow",
+        tag: "Прогулка",
+        title: "Утро на зелёной планете",
+        text: "Травы, цветы, хвойные деревья и горы вдалеке — вид от первого лица.",
+        alt: "Зелёная лужайка с высокими травами и цветами, хвойные деревья и горные вершины под облачным небом",
+      },
+      {
+        slug: "space-earth",
+        tag: "Космос",
+        title: "Земля у другой звезды",
+        text: "Голубая планета, её луна и соседние миры на фоне туманности.",
+        alt: "Голубая планета, похожая на Землю, с луной и другими планетами на фоне сине-розовой туманности",
+      },
+      {
+        slug: "saturn",
+        tag: "Газовый гигант",
+        title: "Властелин колец",
+        text: "Золотистый газовый гигант с ледяными кольцами в сиянии туманности.",
+        alt: "Золотистый газовый гигант с широкими кольцами на фоне сине-розовой туманности",
+      },
+      {
+        slug: "blackhole",
+        tag: "Чёрная дыра",
+        title: "Чёрная дыра",
+        text: "Фотонное кольцо, джеты и яркий аккреционный диск.",
+        alt: "Чёрная дыра: тёмный центр, окружённый ярким оранжево-жёлтым аккреционным диском",
+      },
+      {
+        slug: "jupiter",
+        tag: "Газовый гигант",
+        title: "Полосатый гигант",
+        text: "Оранжевые пояса, вихри и маленькие спутники.",
+        alt: "Оранжево-бежевый полосатый газовый гигант с небольшими спутниками на фоне туманности",
+      },
+      {
+        slug: "ocean-planet",
+        tag: "Планета",
+        title: "Океанический мир",
+        text: "Планета-океан с зелёными островами и маленькой луной.",
+        alt: "Сине-зелёная планета-океан с облаками и маленькой луной на фоне туманности",
+      },
+      {
+        slug: "volcano-planet",
+        tag: "Планета",
+        title: "Раскалённый мир",
+        text: "Лавовые разломы, пепел и спутник в чёрном небе.",
+        alt: "Тёмная планета с раскалёнными оранжевыми разломами и полосатым спутником на фоне туманности",
+      },
+      {
+        slug: "gas-giant-blue",
+        tag: "Газовый гигант",
+        title: "Ледяной гигант",
+        text: "Сине-фиолетовые полосы и розовое сияние у полюса.",
+        alt: "Сине-фиолетовый полосатый газовый гигант с розовым сиянием на фоне туманности",
+      },
+      {
+        slug: "alien-ridge",
+        tag: "Прогулка",
+        title: "Хребет на краю света",
+        text: "Крутые скалы чужой планеты под глубоким синим небом.",
+        alt: "Светлые скалистые хребты чужой планеты под глубоким синим небом — вид от первого лица",
+      },
+      {
+        slug: "landscape",
+        tag: "Прогулка",
         title: "Планеты, по которым можно гулять",
         text: "Леса, озёра, цветы и облака — вид от первого лица.",
+        alt: "Зелёная планета: холмы, хвойные деревья, полевые цветы и озеро под облачным небом",
       },
       {
-        src: "assets/img/planet.jpg",
-        alt: "Полосатый газовый гигант с кольцами на фоне сине-розовой туманности",
+        slug: "planet",
+        tag: "Газовый гигант",
         title: "Газовые гиганты и кольца",
         text: "У каждой планеты свой климат, узоры и атмосфера.",
-      },
-      {
-        src: "assets/img/blackhole.jpg",
-        alt: "Чёрная дыра: тёмный центр, окружённый ярким оранжево-жёлтым аккреционным диском",
-        title: "Чёрная дыра",
-        text: "Фотонное кольцо, джеты и детализированный аккреционный диск.",
+        alt: "Полосатый газовый гигант с кольцами на фоне сине-розовой туманности",
       },
     ];
 
     var current = 0;
     var lastFocus = null;
 
+    function fullSrc(slug) {
+      return "assets/img/" + slug + ".jpg";
+    }
+
+    function buildThumbs() {
+      if (!thumbsEl) return;
+      shots.forEach(function (shot, index) {
+        var btn = doc.createElement("button");
+        btn.type = "button";
+        btn.className = "lb-thumb";
+        btn.setAttribute(
+          "aria-label",
+          "Открыть кадр " + (index + 1) + ": " + shot.title
+        );
+
+        var pic = doc.createElement("picture");
+        var source = doc.createElement("source");
+        source.type = "image/webp";
+        source.srcset = "assets/img/" + shot.slug + "-sm.webp";
+        var img = doc.createElement("img");
+        img.src = "assets/img/" + shot.slug + "-sm.jpg";
+        img.alt = "";
+        img.width = 86;
+        img.height = 54;
+        img.loading = "lazy";
+        img.decoding = "async";
+        pic.appendChild(source);
+        pic.appendChild(img);
+        btn.appendChild(pic);
+
+        btn.addEventListener("click", function () {
+          current = index;
+          render();
+        });
+        thumbsEl.appendChild(btn);
+      });
+    }
+
+    function preload(index) {
+      var shot = shots[(index + shots.length) % shots.length];
+      if (!shot) return;
+      var pre = new Image();
+      pre.src = fullSrc(shot.slug);
+    }
+
     function render() {
       var shot = shots[current];
-      image.src = shot.src;
+      if (!shot) return;
+
+      image.src = fullSrc(shot.slug);
       image.alt = shot.alt;
-      caption.textContent = shot.title + " — " + shot.text;
-      counter.textContent = current + 1 + " / " + shots.length;
+      if (caption) caption.textContent = shot.title;
+      if (textEl) textEl.textContent = shot.text;
+      if (tagEl) tagEl.textContent = shot.tag;
+      if (counter) counter.textContent = current + 1 + " / " + shots.length;
+
+      if (thumbsEl) {
+        var thumbs = $$(".lb-thumb", thumbsEl);
+        thumbs.forEach(function (thumb, index) {
+          var active = index === current;
+          thumb.classList.toggle("is-active", active);
+          if (active) thumb.setAttribute("aria-current", "true");
+          else thumb.removeAttribute("aria-current");
+        });
+        var activeThumb = thumbs[current];
+        if (activeThumb && thumbsEl.scrollWidth > thumbsEl.clientWidth + 4) {
+          var box = thumbsEl.getBoundingClientRect();
+          var chip = activeThumb.getBoundingClientRect();
+          var left =
+            thumbsEl.scrollLeft +
+            (chip.left - box.left) -
+            (box.width - chip.width) / 2;
+          left = Math.max(0, left);
+          if (typeof thumbsEl.scrollTo === "function") {
+            thumbsEl.scrollTo({
+              left: left,
+              behavior: reduceMotion ? "auto" : "smooth",
+            });
+          } else {
+            thumbsEl.scrollLeft = left;
+          }
+        }
+      }
+
+      preload(current + 1);
+      preload(current - 1);
     }
 
     function open(index) {
-      current = index;
+      current = (index + shots.length) % shots.length;
       lastFocus = doc.activeElement;
       render();
       lightbox.hidden = false;
@@ -458,6 +816,8 @@
       current = (current + direction + shots.length) % shots.length;
       render();
     }
+
+    buildThumbs();
 
     $$(".shot").forEach(function (button) {
       button.addEventListener("click", function () {
