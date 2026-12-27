@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://idkkoti-cyber.github.io/universe-explorer/sitemap.xml

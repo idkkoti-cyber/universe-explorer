@@ -1,0 +1,4 @@
+36e48e1170d1527710593401ebf189169ff702b9eb6d050b1502372d4bf470dc  UniverseExplorer-v67-android.apk
+86dbd0d0cdbacb21eb71773dfdfefd2dc60e4c167acb5ac61f9038e56f5243e1  UniverseExplorer-v67-linux-x64.tar.gz
+6ab2d127c3255d617adfc3eb1a2796bf1c37dcb595bb5fa35f4d0b0063d52c38  UniverseExplorer-v67-source.zip
+71f2d57fa565b4bfceb149875ad6363bacccef5877bf1e97136c55ac510da2b2  UniverseExplorer-v67-windows-x64.zip
